@@ -9,9 +9,10 @@ type OTPRequest struct {
 
 // OTPVerificationRequest represents a request to verify OTP
 type OTPVerificationRequest struct {
-	Phone string `json:"phone" binding:"required"`
-	Name  string `json:"name,omitempty"` // User's name from frontend
-	OTP   string `json:"otp" binding:"required"`
+	Phone     string `json:"phone" binding:"required"`
+	CountryID string `json:"country_id,omitempty"` // Default: "+91" for India
+	Name      string `json:"name,omitempty"`       // User's name from frontend
+	OTP       string `json:"otp" binding:"required"`
 }
 
 // OTPResponse represents the response after sending OTP

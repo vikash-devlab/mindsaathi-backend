@@ -131,9 +131,17 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		if err == mongo.ErrNoDocuments {
 			// Create new user - MongoDB will auto-generate _id
 			now := time.Now()
+			
+			// Set default country_id to "+91" for India if not provided
+			countryID := req.CountryID
+			if countryID == "" {
+				countryID = "+91"
+			}
+			
 			user = models.User{
 				// ID is omitted - MongoDB will auto-generate ObjectID
-				Phone: req.Phone,
+				Phone:     req.Phone,
+				CountryID: countryID,
 				Preferences: models.Preferences{
 					Language: "english",
 					Topics:   []string{},

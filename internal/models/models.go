@@ -17,6 +17,7 @@ type User struct {
 	ID         primitive.ObjectID `bson:"_id,omitempty" json:"id"`
 	Phone      string             `bson:"phone,omitempty" json:"phone,omitempty"`
 	Email      string             `bson:"email,omitempty" json:"email,omitempty"`
+	CountryID  string             `bson:"country_id,omitempty" json:"country_id,omitempty"` // Default: "+91" for India
 	Preferences Preferences       `bson:"preferences" json:"preferences"`
 	CreatedAt  time.Time          `bson:"created_at" json:"created_at"`
 	LastLogin  time.Time          `bson:"last_login" json:"last_login"`
