@@ -26,7 +26,8 @@ func NewChatHandler(ai services.AIService, db *mongo.Database) ChatHandler {
 type chatRequest struct {
 	Message   string `json:"message" binding:"required"`
 	SessionID string `json:"session_id,omitempty"` // Optional: continue existing session
-	Mood      string `json:"mood,omitempty"`        // Optional: override mood for this session
+	Mood      string `json:"mood,omitempty"`       // Optional: override mood for this session
+	Language  string `json:"language,omitempty"`   // Optional: language preference for response
 }
 
 // PostMessage accepts a user message and returns an AI response.
@@ -38,14 +39,20 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 	}
 
 	userID := c.GetString("userID")
-	
+
 	// Get user mood from preferences or use provided mood
 	mood := req.Mood
 	if mood == "" {
 		mood = h.getUserMood(c.Request.Context(), userID)
 	}
 	
-	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood)
+	// Get language from request or user preferences
+	language := req.Language
+	if language == "" {
+		language = h.getUserLanguage(c.Request.Context(), userID)
+	}
+	
+	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood, language)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get response"})
 		return
@@ -112,12 +119,28 @@ func (h ChatHandler) getUserMood(ctx context.Context, userID string) string {
 	if err != nil {
 		return "calm" // Default mood
 	}
-	
+
 	if user.Preferences.Mood == "" {
 		return "calm" // Default mood
 	}
-	
+
 	return user.Preferences.Mood
+}
+
+// getUserLanguage fetches the user's language preference
+func (h ChatHandler) getUserLanguage(ctx context.Context, userID string) string {
+	collection := h.db.Collection("users")
+	var user models.User
+	err := collection.FindOne(ctx, bson.M{"_id": userID}).Decode(&user)
+	if err != nil {
+		return "english" // Default language
+	}
+
+	if user.Preferences.Language == "" {
+		return "english" // Default language
+	}
+
+	return user.Preferences.Language
 }
 
 func (h ChatHandler) saveMessages(ctx context.Context, sessionID, userMsg, aiMsg string) {

@@ -15,7 +15,8 @@ func NewAIService() AIService {
 
 // GenerateResponse applies input/output safety and returns a reply string.
 // mood parameter is used to select the appropriate persona
-func (s AIService) GenerateResponse(ctx context.Context, userID, input string, mood string) (string, bool, error) {
+// language parameter is used to determine response language
+func (s AIService) GenerateResponse(ctx context.Context, userID, input string, mood string, language string) (string, bool, error) {
 	if s.isUnsafeInput(input) {
 		return s.safeFallback(), true, nil
 	}
@@ -24,12 +25,14 @@ func (s AIService) GenerateResponse(ctx context.Context, userID, input string, m
 	persona := models.GetPersonaByMood(mood)
 	
 	// Build personalized prompt with persona context (for future OpenAI integration)
-	_ = s.buildSystemPrompt(persona)
+	systemPrompt := s.buildSystemPrompt(persona, language)
+	_ = systemPrompt // For now, not used but ready for OpenAI integration
 	
 	// TODO: Call OpenAI chat completion with system + user messages.
 	// For now, return a placeholder that includes persona context
-	reply := fmt.Sprintf("This is a placeholder response from %s. %s Personalization and safety moderation will be applied in production.", 
-		persona.Name, persona.Copy)
+	// In production, this will use the language parameter to generate responses in the requested language
+	reply := fmt.Sprintf("This is a placeholder response from %s. %s Personalization and safety moderation will be applied in production. [Language: %s]", 
+		persona.Name, persona.Copy, language)
 
 	if s.isUnsafeOutput(reply) {
 		return s.safeFallback(), true, nil
@@ -38,11 +41,18 @@ func (s AIService) GenerateResponse(ctx context.Context, userID, input string, m
 	return reply, false, nil
 }
 
-// buildSystemPrompt creates a system prompt based on the persona
-func (s AIService) buildSystemPrompt(persona models.MoodPersona) string {
+// buildSystemPrompt creates a system prompt based on the persona and language
+func (s AIService) buildSystemPrompt(persona models.MoodPersona, language string) string {
+	languageInstruction := "Respond in English"
+	if language != "" && language != "english" {
+		languageInstruction = fmt.Sprintf("Respond in %s. If the user writes in a different language, respond in that language naturally.", language)
+	}
+	
 	return fmt.Sprintf(`You are %s, %s
 
 Personality: %s
+
+Language: %s
 
 Guidelines:
 - Respond in a warm, empathetic manner
@@ -50,7 +60,7 @@ Guidelines:
 - Be culturally sensitive and appropriate for an Indian audience
 - Keep responses concise but meaningful
 - Focus on the user's wellbeing and emotional support`, 
-		persona.Name, persona.Tagline, persona.Personality)
+		persona.Name, persona.Tagline, persona.Personality, languageInstruction)
 }
 
 // GetPersonaPrompt returns the persona's greeting message
