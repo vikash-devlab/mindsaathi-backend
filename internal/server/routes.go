@@ -34,6 +34,7 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 		protected.PUT("/user/preferences", user.UpdatePreferences)
 		protected.GET("/user/persona", user.GetPersona)
 		protected.GET("/user/personas", user.GetAllPersonas)
+		protected.GET("/user/daily-wisdom", user.GetDailyWisdom)
 
 		protected.POST("/chat", chat.PostMessage)
 
