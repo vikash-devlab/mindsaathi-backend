@@ -19,11 +19,11 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 	}))
 
 	auth := handlers.NewAuthHandler()
-	user := handlers.NewUserHandler()
+	user := handlers.NewUserHandler(deps.DB)
 	chat := handlers.NewChatHandler(deps.AI, deps.DB)
 	session := handlers.NewSessionHandler(deps.DB)
 	stats := handlers.NewStatsHandler(deps.DB)
-	admin := handlers.NewAdminHandler()
+	admin := handlers.NewAdminHandler(deps.DB)
 
 	router.POST("/auth/exchange", auth.ExchangeClerkSession)
 
@@ -32,6 +32,7 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 	{
 		protected.GET("/user/preferences", user.GetPreferences)
 		protected.PUT("/user/preferences", user.UpdatePreferences)
+		protected.GET("/user/profile", user.GetUserProfile)
 		protected.GET("/user/persona", user.GetPersona)
 		protected.GET("/user/personas", user.GetAllPersonas)
 		protected.GET("/user/daily-wisdom", user.GetDailyWisdom)
@@ -43,6 +44,7 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 		protected.GET("/user/stats", stats.GetSessionStats)
 
 		protected.GET("/admin/flagged", admin.ListFlagged)
+		protected.POST("/admin/seed", admin.SeedDummyData) // Seed endpoint for development
 	}
 
 	return router

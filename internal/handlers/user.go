@@ -4,24 +4,60 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 	"mindsaathi-backend/internal/models"
 )
 
-type UserHandler struct{}
-
-func NewUserHandler() UserHandler {
-	return UserHandler{}
+type UserHandler struct {
+	db *mongo.Database
 }
 
-// GetPreferences returns current user preferences (stubbed).
+func NewUserHandler(db *mongo.Database) UserHandler {
+	return UserHandler{db: db}
+}
+
+// GetPreferences returns current user preferences from database.
 func (h UserHandler) GetPreferences(c *gin.Context) {
-	_ = c.GetString("userID")
-	// TODO: fetch from Mongo by user id from token
-	c.JSON(http.StatusOK, models.Preferences{
-		Language: "english",
-		Topics:   []string{"stress"},
-		Mood:     "neutral",
-	})
+	userID := c.GetString("userID")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	collection := h.db.Collection("users")
+	var user models.User
+	err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+	if err != nil {
+		// Return default preferences if user not found
+		c.JSON(http.StatusOK, models.Preferences{
+			Language: "english",
+			Topics:   []string{},
+			Mood:     "calm",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, user.Preferences)
+}
+
+// GetUserProfile returns full user profile information.
+func (h UserHandler) GetUserProfile(c *gin.Context) {
+	userID := c.GetString("userID")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	collection := h.db.Collection("users")
+	var user models.User
+	err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, user)
 }
 
 // UpdatePreferences upserts user preferences.
