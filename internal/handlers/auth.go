@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -124,23 +125,35 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	if h.db != nil {
 		collection := h.db.Collection("users")
 		
-		// Find user by phone
-		query := bson.M{"phone": req.Phone}
+		// Set default country_id to "+91" for India if not provided
+		countryID := req.CountryID
+		if countryID == "" {
+			countryID = "+91"
+		}
+		
+		// Strip country code from phone number before storing
+		phoneNumber := req.Phone
+		if countryID == "+91" && phoneNumber != "" {
+			// Remove +91 prefix if present
+			phoneNumber = strings.TrimPrefix(phoneNumber, "+91")
+			phoneNumber = strings.TrimPrefix(phoneNumber, "+91 ")
+			phoneNumber = strings.TrimSpace(phoneNumber)
+		}
+		
+		// Find user by phone (without country code) and country_id
+		query := bson.M{
+			"phone":      phoneNumber,
+			"country_id": countryID,
+		}
 		
 		err := collection.FindOne(c.Request.Context(), query).Decode(&user)
 		if err == mongo.ErrNoDocuments {
 			// Create new user - MongoDB will auto-generate _id
 			now := time.Now()
 			
-			// Set default country_id to "+91" for India if not provided
-			countryID := req.CountryID
-			if countryID == "" {
-				countryID = "+91"
-			}
-			
 			user = models.User{
 				// ID is omitted - MongoDB will auto-generate ObjectID
-				Phone:     req.Phone,
+				Phone:     phoneNumber, // Store without country code
 				CountryID: countryID,
 				Preferences: models.Preferences{
 					Language: "english",
@@ -172,9 +185,21 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		}
 	} else {
 		// Fallback user if no DB - generate a temporary ID
+		// Strip country code for consistency
+		phoneNumber := req.Phone
+		countryID := req.CountryID
+		if countryID == "" {
+			countryID = "+91"
+		}
+		if countryID == "+91" && phoneNumber != "" {
+			phoneNumber = strings.TrimPrefix(phoneNumber, "+91")
+			phoneNumber = strings.TrimPrefix(phoneNumber, "+91 ")
+			phoneNumber = strings.TrimSpace(phoneNumber)
+		}
 		user = models.User{
-			ID:    primitive.NewObjectID(),
-			Phone: req.Phone,
+			ID:        primitive.NewObjectID(),
+			Phone:     phoneNumber, // Store without country code
+			CountryID: countryID,
 		}
 		userID = user.ID.Hex()
 	}
