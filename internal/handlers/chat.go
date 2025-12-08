@@ -45,13 +45,13 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 	if mood == "" {
 		mood = h.getUserMood(c.Request.Context(), userID)
 	}
-	
+
 	// Get language from request or user preferences
 	language := req.Language
 	if language == "" {
 		language = h.getUserLanguage(c.Request.Context(), userID)
 	}
-	
+
 	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood, language)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get response"})
