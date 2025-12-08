@@ -5,13 +5,11 @@ import "time"
 // OTPRequest represents a request to send OTP
 type OTPRequest struct {
 	Phone string `json:"phone" binding:"required"`
-	Email string `json:"email" binding:"required"`
 }
 
 // OTPVerificationRequest represents a request to verify OTP
 type OTPVerificationRequest struct {
-	Phone string `json:"phone"`
-	Email string `json:"email"`
+	Phone string `json:"phone" binding:"required"`
 	Name  string `json:"name,omitempty"` // User's name from frontend
 	OTP   string `json:"otp" binding:"required"`
 }
@@ -32,7 +30,6 @@ type OTPVerificationResponse struct {
 type OTPStore struct {
 	OTP       string
 	Phone     string
-	Email     string
 	ExpiresAt time.Time
 }
 

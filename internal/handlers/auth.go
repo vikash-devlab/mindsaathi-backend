@@ -16,7 +16,7 @@ import (
 
 type AuthHandler struct {
 	db       *mongo.Database
-	otpStore map[string]models.OTPStore // phone/email -> OTP data
+	otpStore map[string]models.OTPStore // phone -> OTP data
 	mu       sync.RWMutex
 }
 
@@ -41,24 +41,19 @@ func generateOTP() string {
 	return fmt.Sprintf("%06d", int(otp[0])*256*256+int(otp[1])*256+int(otp[2]))[:6]
 }
 
-// SendOTP sends a 6-digit OTP to phone or email
+// SendOTP sends a 6-digit OTP to phone
 func (h *AuthHandler) SendOTP(c *gin.Context) {
 	var req struct {
-		Phone string `json:"phone"`
-		Email string `json:"email"`
+		Phone string `json:"phone" binding:"required"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "phone is required"})
 		return
 	}
 
-	identifier := req.Phone
-	if identifier == "" {
-		identifier = req.Email
-	}
-	if identifier == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "phone or email required"})
+	if req.Phone == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "phone is required"})
 		return
 	}
 
@@ -70,10 +65,9 @@ func (h *AuthHandler) SendOTP(c *gin.Context) {
 
 	// Store OTP (expires in 10 minutes)
 	h.mu.Lock()
-	h.otpStore[identifier] = models.OTPStore{
+	h.otpStore[req.Phone] = models.OTPStore{
 		OTP:       otp,
 		Phone:     req.Phone,
-		Email:     req.Email,
 		ExpiresAt: time.Now().Add(10 * time.Minute),
 	}
 	h.mu.Unlock()
@@ -94,18 +88,14 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		return
 	}
 
-	identifier := req.Phone
-	if identifier == "" {
-		identifier = req.Email
-	}
-	if identifier == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "phone or email required"})
+	if req.Phone == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "phone is required"})
 		return
 	}
 
 	// Check OTP
 	h.mu.RLock()
-	stored, exists := h.otpStore[identifier]
+	stored, exists := h.otpStore[req.Phone]
 	h.mu.RUnlock()
 
 	if !exists {
@@ -115,7 +105,7 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 
 	if time.Now().After(stored.ExpiresAt) {
 		h.mu.Lock()
-		delete(h.otpStore, identifier)
+		delete(h.otpStore, req.Phone)
 		h.mu.Unlock()
 		c.JSON(http.StatusBadRequest, gin.H{"error": "OTP expired"})
 		return
@@ -127,20 +117,15 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	}
 
 	// OTP verified - create or get user
-	// Find user by phone or email (not by _id)
+	// Find user by phone (not by _id)
 	var user models.User
 	var userID string
 	
 	if h.db != nil {
 		collection := h.db.Collection("users")
 		
-		// Build query to find user by phone or email
-		query := bson.M{}
-		if req.Phone != "" {
-			query["phone"] = req.Phone
-		} else if req.Email != "" {
-			query["email"] = req.Email
-		}
+		// Find user by phone
+		query := bson.M{"phone": req.Phone}
 		
 		err := collection.FindOne(c.Request.Context(), query).Decode(&user)
 		if err == mongo.ErrNoDocuments {
@@ -149,7 +134,6 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 			user = models.User{
 				// ID is omitted - MongoDB will auto-generate ObjectID
 				Phone: req.Phone,
-				Email: req.Email,
 				Preferences: models.Preferences{
 					Language: "english",
 					Topics:   []string{},
@@ -183,7 +167,6 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		user = models.User{
 			ID:    primitive.NewObjectID(),
 			Phone: req.Phone,
-			Email: req.Email,
 		}
 		userID = user.ID.Hex()
 	}
@@ -193,7 +176,7 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 
 	// Clean up OTP
 	h.mu.Lock()
-	delete(h.otpStore, identifier)
+	delete(h.otpStore, req.Phone)
 	h.mu.Unlock()
 
 	c.JSON(http.StatusOK, models.OTPVerificationResponse{
