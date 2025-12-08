@@ -1,0 +1,34 @@
+package models
+
+import "time"
+
+type Preferences struct {
+	Language string   `bson:"language" json:"language"`
+	Topics   []string `bson:"topics" json:"topics"`
+	Mood     string   `bson:"mood" json:"mood"`
+}
+
+type User struct {
+	ID         string      `bson:"_id,omitempty" json:"id"`
+	Phone      string      `bson:"phone,omitempty" json:"phone,omitempty"`
+	Email      string      `bson:"email,omitempty" json:"email,omitempty"`
+	Preferences Preferences `bson:"preferences" json:"preferences"`
+	CreatedAt  time.Time   `bson:"created_at" json:"created_at"`
+	LastLogin  time.Time   `bson:"last_login" json:"last_login"`
+}
+
+type ChatMessage struct {
+	Role string    `bson:"role" json:"role"`
+	Text string    `bson:"text" json:"text"`
+	TS   time.Time `bson:"ts" json:"ts"`
+}
+
+type ChatSession struct {
+	ID        string        `bson:"_id,omitempty" json:"id"`
+	UserID    string        `bson:"user_id" json:"user_id"`
+	Messages  []ChatMessage `bson:"messages" json:"messages"`
+	IsFlagged bool          `bson:"is_flagged" json:"is_flagged"`
+	CreatedAt time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time     `bson:"updated_at" json:"updated_at"`
+}
+

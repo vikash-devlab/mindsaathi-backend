@@ -1,0 +1,41 @@
+package server
+
+import (
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+	"mindsaathi-backend/internal/config"
+	"mindsaathi-backend/internal/handlers"
+	"mindsaathi-backend/internal/middleware"
+)
+
+// NewRouter wires Gin routes and middleware.
+func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
+	router := gin.Default()
+
+	router.Use(cors.New(cors.Config{
+		AllowOrigins: cfg.AllowedOrigins,
+		AllowMethods: []string{"GET", "POST", "PUT", "OPTIONS"},
+		AllowHeaders: []string{"Origin", "Content-Type", "Authorization"},
+	}))
+
+	auth := handlers.NewAuthHandler()
+	user := handlers.NewUserHandler()
+	chat := handlers.NewChatHandler(deps.AI)
+	admin := handlers.NewAdminHandler()
+
+	router.POST("/auth/exchange", auth.ExchangeClerkSession)
+
+	protected := router.Group("/")
+	protected.Use(middleware.AuthMiddleware(cfg.ClerkJWKSURL))
+	{
+		protected.GET("/user/preferences", user.GetPreferences)
+		protected.PUT("/user/preferences", user.UpdatePreferences)
+
+		protected.POST("/chat", chat.PostMessage)
+
+		protected.GET("/admin/flagged", admin.ListFlagged)
+	}
+
+	return router
+}
+
