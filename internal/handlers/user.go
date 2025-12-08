@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
@@ -78,7 +79,7 @@ func (h UserHandler) UpdatePreferences(c *gin.Context) {
 	update := bson.M{
 		"$set": bson.M{
 			"preferences": prefs,
-			"last_login":  bson.M{"$currentDate": true},
+			"last_login":  time.Now(),
 		},
 	}
 	_, err := collection.UpdateOne(c.Request.Context(), filter, update)
