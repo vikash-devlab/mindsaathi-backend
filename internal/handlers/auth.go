@@ -44,9 +44,7 @@ func generateOTP() string {
 
 // SendOTP sends a 6-digit OTP to phone
 func (h *AuthHandler) SendOTP(c *gin.Context) {
-	var req struct {
-		Phone string `json:"phone" binding:"required"`
-	}
+	var req models.OTPRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "phone is required"})
@@ -58,17 +56,24 @@ func (h *AuthHandler) SendOTP(c *gin.Context) {
 		return
 	}
 
+	// Set default country_id to "+91" for India if not provided
+	countryID := req.CountryID
+	if countryID == "" {
+		countryID = "+91"
+	}
+
 	// Generate 6-digit OTP
 	otp := generateOTP()
 	
 	// For MVP, use hardcoded OTP: 123456
 	otp = "123456"
 
-	// Store OTP (expires in 10 minutes)
+	// Store OTP using phone + country_id as key for matching during verification
+	otpKey := countryID + req.Phone
 	h.mu.Lock()
-	h.otpStore[req.Phone] = models.OTPStore{
+	h.otpStore[otpKey] = models.OTPStore{
 		OTP:       otp,
-		Phone:     req.Phone,
+		Phone:     req.Phone, // Store phone without country code
 		ExpiresAt: time.Now().Add(10 * time.Minute),
 	}
 	h.mu.Unlock()
@@ -94,9 +99,16 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		return
 	}
 
-	// Check OTP
+	// Set default country_id to "+91" for India if not provided
+	countryID := req.CountryID
+	if countryID == "" {
+		countryID = "+91"
+	}
+
+	// Check OTP using phone + country_id as key
+	otpKey := countryID + req.Phone
 	h.mu.RLock()
-	stored, exists := h.otpStore[req.Phone]
+	stored, exists := h.otpStore[otpKey]
 	h.mu.RUnlock()
 
 	if !exists {
@@ -106,7 +118,7 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 
 	if time.Now().After(stored.ExpiresAt) {
 		h.mu.Lock()
-		delete(h.otpStore, req.Phone)
+		delete(h.otpStore, otpKey)
 		h.mu.Unlock()
 		c.JSON(http.StatusBadRequest, gin.H{"error": "OTP expired"})
 		return
@@ -125,19 +137,11 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	if h.db != nil {
 		collection := h.db.Collection("users")
 		
-		// Set default country_id to "+91" for India if not provided
+		// Phone and country_id are already separate from frontend
+		phoneNumber := req.Phone // Phone without country code
 		countryID := req.CountryID
 		if countryID == "" {
 			countryID = "+91"
-		}
-		
-		// Strip country code from phone number before storing
-		phoneNumber := req.Phone
-		if countryID == "+91" && phoneNumber != "" {
-			// Remove +91 prefix if present
-			phoneNumber = strings.TrimPrefix(phoneNumber, "+91")
-			phoneNumber = strings.TrimPrefix(phoneNumber, "+91 ")
-			phoneNumber = strings.TrimSpace(phoneNumber)
 		}
 		
 		// Find user by phone (without country code) and country_id

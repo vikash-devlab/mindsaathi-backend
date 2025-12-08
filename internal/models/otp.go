@@ -4,7 +4,8 @@ import "time"
 
 // OTPRequest represents a request to send OTP
 type OTPRequest struct {
-	Phone string `json:"phone" binding:"required"`
+	Phone     string `json:"phone" binding:"required"`     // Phone number without country code
+	CountryID string `json:"country_id,omitempty"`        // Default: "+91" for India
 }
 
 // OTPVerificationRequest represents a request to verify OTP
