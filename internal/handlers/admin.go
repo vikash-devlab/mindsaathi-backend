@@ -4,11 +4,12 @@ import (
 	"net/http"
 	"time"
 
+	"mindsaathi-backend/internal/models"
+
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
-	"mindsaathi-backend/internal/models"
 )
 
 type AdminHandler struct {
@@ -81,9 +82,9 @@ func (h AdminHandler) SeedDummyData(c *gin.Context) {
 			createdAt := time.Now().Add(-time.Duration(totalSessions*24) * time.Hour)
 
 			doc := bson.M{
-				"_id":        sessionID,
-				"user_id":    userID,
-				"mood":       mood,
+				"_id":     sessionID,
+				"user_id": userID,
+				"mood":    mood,
 				"messages": []models.ChatMessage{
 					{
 						Role: "user",
@@ -115,4 +116,3 @@ func (h AdminHandler) SeedDummyData(c *gin.Context) {
 		"total_sessions": totalSessions,
 	})
 }
-

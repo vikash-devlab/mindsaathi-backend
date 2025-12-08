@@ -67,8 +67,25 @@ func (h UserHandler) UpdatePreferences(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		return
 	}
-	_ = c.GetString("userID")
-	// TODO: persist to Mongo
+	userID := c.GetString("userID")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	collection := h.db.Collection("users")
+	filter := bson.M{"_id": userID}
+	update := bson.M{
+		"$set": bson.M{
+			"preferences": prefs,
+			"last_login":  bson.M{"$currentDate": true},
+		},
+	}
+	_, err := collection.UpdateOne(c.Request.Context(), filter, update)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update preferences"})
+		return
+	}
 	c.JSON(http.StatusOK, prefs)
 }
 
