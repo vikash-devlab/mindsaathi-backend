@@ -27,6 +27,7 @@ type ChatMessage struct {
 type ChatSession struct {
 	ID        string        `bson:"_id,omitempty" json:"id"`
 	UserID    string        `bson:"user_id" json:"user_id"`
+	Mood      string        `bson:"mood,omitempty" json:"mood,omitempty"` // "happy", "sad", "anxious", "stressed", "calm"
 	Messages  []ChatMessage `bson:"messages" json:"messages"`
 	IsFlagged bool          `bson:"is_flagged" json:"is_flagged"`
 	Feedback  string        `bson:"feedback,omitempty" json:"feedback,omitempty"` // "better", "same", "worse"

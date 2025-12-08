@@ -22,6 +22,7 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 	user := handlers.NewUserHandler()
 	chat := handlers.NewChatHandler(deps.AI, deps.DB)
 	session := handlers.NewSessionHandler(deps.DB)
+	stats := handlers.NewStatsHandler(deps.DB)
 	admin := handlers.NewAdminHandler()
 
 	router.POST("/auth/exchange", auth.ExchangeClerkSession)
@@ -37,6 +38,8 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 		protected.POST("/chat", chat.PostMessage)
 
 		protected.POST("/sessions/:id/feedback", session.SaveFeedback)
+
+		protected.GET("/user/stats", stats.GetSessionStats)
 
 		protected.GET("/admin/flagged", admin.ListFlagged)
 	}

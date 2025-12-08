@@ -58,8 +58,8 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 		return
 	}
 
-	// Get or create session
-	sessionID, err := h.getOrCreateSession(c.Request.Context(), userID, req.SessionID)
+	// Get or create session with mood
+	sessionID, err := h.getOrCreateSession(c.Request.Context(), userID, req.SessionID, mood)
 	if err != nil {
 		// Log error but continue - session tracking is not critical
 		sessionID = ""
@@ -77,7 +77,7 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 	})
 }
 
-func (h ChatHandler) getOrCreateSession(ctx context.Context, userID, existingSessionID string) (string, error) {
+func (h ChatHandler) getOrCreateSession(ctx context.Context, userID, existingSessionID, mood string) (string, error) {
 	collection := h.db.Collection("chat_sessions")
 
 	// If existing session ID provided, verify it belongs to user
@@ -94,9 +94,10 @@ func (h ChatHandler) getOrCreateSession(ctx context.Context, userID, existingSes
 		}
 	}
 
-	// Create new session
+	// Create new session with mood
 	session := models.ChatSession{
 		UserID:    userID,
+		Mood:      mood, // Store mood with session
 		Messages:  []models.ChatMessage{},
 		IsFlagged: false,
 		CreatedAt: time.Now(),
