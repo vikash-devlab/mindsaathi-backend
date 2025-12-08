@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -189,16 +188,11 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		}
 	} else {
 		// Fallback user if no DB - generate a temporary ID
-		// Strip country code for consistency
-		phoneNumber := req.Phone
+		// Phone and country_id are already separate from frontend
+		phoneNumber := req.Phone // Phone without country code
 		countryID := req.CountryID
 		if countryID == "" {
 			countryID = "+91"
-		}
-		if countryID == "+91" && phoneNumber != "" {
-			phoneNumber = strings.TrimPrefix(phoneNumber, "+91")
-			phoneNumber = strings.TrimPrefix(phoneNumber, "+91 ")
-			phoneNumber = strings.TrimSpace(phoneNumber)
 		}
 		user = models.User{
 			ID:        primitive.NewObjectID(),

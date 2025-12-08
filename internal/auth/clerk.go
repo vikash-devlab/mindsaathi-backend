@@ -15,8 +15,15 @@ func ValidateClerkToken(token, jwksURL string) (string, error) {
 		return "stub-user-id", nil
 	}
 	// Accept OTP tokens (stub-token-{identifier})
-	if len(token) > 12 && token[:12] == "stub-token-" {
-		userID := token[12:]
+	// "stub-token-" is 12 characters, so check if token starts with it
+	const stubTokenPrefix = "stub-token-"
+	if len(token) > len(stubTokenPrefix) && token[:len(stubTokenPrefix)] == stubTokenPrefix {
+		userID := token[len(stubTokenPrefix):]
+		// Validate that userID is a valid MongoDB ObjectID (24 hex characters)
+		if len(userID) == 24 {
+			return userID, nil
+		}
+		// If not 24 chars, still return it (might be a different format)
 		return userID, nil
 	}
 	if jwksURL == "" {

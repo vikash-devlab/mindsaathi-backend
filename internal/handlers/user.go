@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -31,9 +32,15 @@ func (h UserHandler) GetPreferences(c *gin.Context) {
 	var user models.User
 	
 	// Convert userID string to ObjectID
+	// Trim any whitespace that might have been introduced
+	userID = strings.TrimSpace(userID)
+	if len(userID) != 24 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID format", "userID": userID, "length": len(userID)})
+		return
+	}
 	objID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID", "details": err.Error(), "userID": userID})
 		return
 	}
 	
@@ -63,6 +70,12 @@ func (h UserHandler) GetUserProfile(c *gin.Context) {
 	var user models.User
 	
 	// Convert userID string to ObjectID
+	// Trim any whitespace that might have been introduced
+	userID = strings.TrimSpace(userID)
+	if len(userID) != 24 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID format", "userID": userID, "length": len(userID)})
+		return
+	}
 	objID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
@@ -94,6 +107,12 @@ func (h UserHandler) UpdatePreferences(c *gin.Context) {
 	collection := h.db.Collection("users")
 	
 	// Convert userID string to ObjectID
+	// Trim any whitespace that might have been introduced
+	userID = strings.TrimSpace(userID)
+	if len(userID) != 24 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID format", "userID": userID, "length": len(userID)})
+		return
+	}
 	objID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
