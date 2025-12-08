@@ -17,7 +17,7 @@ func main() {
 
 	cfg := config.Load()
 
-	// Init Mongo (not yet used in handlers).
+	// Init Mongo
 	mongoClient := database.NewMongoClient(cfg.MongoURI)
 	defer func() {
 		if err := mongoClient.Disconnect(context.Background()); err != nil {
@@ -25,10 +25,12 @@ func main() {
 		}
 	}()
 
+	mongoDB := mongoClient.Database(cfg.MongoDB)
 	ai := services.NewAIService()
 
 	server.Run(cfg, server.Deps{
 		AI: ai,
+		DB: mongoDB,
 	})
 }
 

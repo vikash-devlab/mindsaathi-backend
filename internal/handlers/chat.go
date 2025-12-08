@@ -1,23 +1,31 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
+	"time"
 
+	"mindsaathi-backend/internal/models"
 	"mindsaathi-backend/internal/services"
 
 	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 type ChatHandler struct {
 	ai services.AIService
+	db *mongo.Database
 }
 
-func NewChatHandler(ai services.AIService) ChatHandler {
-	return ChatHandler{ai: ai}
+func NewChatHandler(ai services.AIService, db *mongo.Database) ChatHandler {
+	return ChatHandler{ai: ai, db: db}
 }
 
 type chatRequest struct {
-	Message string `json:"message" binding:"required"`
+	Message   string `json:"message" binding:"required"`
+	SessionID string `json:"session_id,omitempty"` // Optional: continue existing session
 }
 
 // PostMessage accepts a user message and returns an AI response.
@@ -35,8 +43,85 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 		return
 	}
 
+	// Get or create session
+	sessionID, err := h.getOrCreateSession(c.Request.Context(), userID, req.SessionID)
+	if err != nil {
+		// Log error but continue - session tracking is not critical
+		sessionID = ""
+	}
+
+	// Save messages to session if we have a sessionID
+	if sessionID != "" {
+		h.saveMessages(c.Request.Context(), sessionID, req.Message, resp)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"response": resp,
-		"flagged":  flagged,
+		"response":  resp,
+		"flagged":   flagged,
+		"sessionId": sessionID,
 	})
+}
+
+func (h ChatHandler) getOrCreateSession(ctx context.Context, userID, existingSessionID string) (string, error) {
+	collection := h.db.Collection("chat_sessions")
+
+	// If existing session ID provided, verify it belongs to user
+	if existingSessionID != "" {
+		objID, err := primitive.ObjectIDFromHex(existingSessionID)
+		if err != nil {
+			// Invalid ID, create new session
+		} else {
+			var session models.ChatSession
+			err := collection.FindOne(ctx, bson.M{"_id": objID, "user_id": userID}).Decode(&session)
+			if err == nil {
+				return existingSessionID, nil
+			}
+		}
+	}
+
+	// Create new session
+	session := models.ChatSession{
+		UserID:    userID,
+		Messages:  []models.ChatMessage{},
+		IsFlagged: false,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+
+	result, err := collection.InsertOne(ctx, session)
+	if err != nil {
+		return "", err
+	}
+
+	return result.InsertedID.(primitive.ObjectID).Hex(), nil
+}
+
+func (h ChatHandler) saveMessages(ctx context.Context, sessionID, userMsg, aiMsg string) {
+	objID, err := primitive.ObjectIDFromHex(sessionID)
+	if err != nil {
+		return
+	}
+
+	collection := h.db.Collection("chat_sessions")
+	now := time.Now()
+
+	userMessage := models.ChatMessage{
+		Role: "user",
+		Text: userMsg,
+		TS:   now,
+	}
+	aiMessage := models.ChatMessage{
+		Role: "assistant",
+		Text: aiMsg,
+		TS:   now,
+	}
+
+	collection.UpdateOne(
+		ctx,
+		bson.M{"_id": objID},
+		bson.M{
+			"$push": bson.M{"messages": bson.M{"$each": []models.ChatMessage{userMessage, aiMessage}}},
+			"$set":  bson.M{"updated_at": now},
+		},
+	)
 }

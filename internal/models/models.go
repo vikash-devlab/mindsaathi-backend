@@ -29,7 +29,12 @@ type ChatSession struct {
 	UserID    string        `bson:"user_id" json:"user_id"`
 	Messages  []ChatMessage `bson:"messages" json:"messages"`
 	IsFlagged bool          `bson:"is_flagged" json:"is_flagged"`
+	Feedback  string        `bson:"feedback,omitempty" json:"feedback,omitempty"` // "better", "same", "worse"
 	CreatedAt time.Time     `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time     `bson:"updated_at" json:"updated_at"`
+}
+
+type SessionFeedback struct {
+	Mood string `json:"mood" binding:"required"` // "better", "same", "worse"
 }
 
