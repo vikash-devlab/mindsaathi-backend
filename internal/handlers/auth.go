@@ -133,25 +133,27 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 		collection := h.db.Collection("users")
 		err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
 		if err == mongo.ErrNoDocuments {
-			// Create new user
-			now := time.Now()
-			user = models.User{
-				ID:    userID,
-				Phone: req.Phone,
-				Email: req.Email,
-				Preferences: models.Preferences{
-					Language: "english",
-					Topics:   []string{},
-					Mood:     "happy",
-				},
-				CreatedAt: now,
-				LastLogin: now,
-			}
-			_, err = collection.InsertOne(c.Request.Context(), user)
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
-				return
-			}
+		// Create new user
+		now := time.Now()
+		user = models.User{
+			ID:    userID,
+			Phone: req.Phone,
+			Email: req.Email,
+			Preferences: models.Preferences{
+				Language: "english",
+				Topics:   []string{},
+				Mood:     "happy",
+			},
+			CreatedAt: now,
+			LastLogin: now,
+		}
+		result, err := collection.InsertOne(c.Request.Context(), user)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
+			return
+		}
+		// Log successful user creation for debugging
+		_ = result // Use result to avoid unused variable warning
 		} else if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch user"})
 			return

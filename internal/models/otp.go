@@ -12,6 +12,7 @@ type OTPRequest struct {
 type OTPVerificationRequest struct {
 	Phone string `json:"phone"`
 	Email string `json:"email"`
+	Name  string `json:"name,omitempty"` // User's name from frontend
 	OTP   string `json:"otp" binding:"required"`
 }
 
