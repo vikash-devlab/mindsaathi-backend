@@ -3,9 +3,10 @@ package models
 import "time"
 
 type Preferences struct {
-	Language string   `bson:"language" json:"language"`
-	Topics   []string `bson:"topics" json:"topics"`
-	Mood     string   `bson:"mood" json:"mood"`
+	Language  string   `bson:"language" json:"language"`
+	Topics    []string `bson:"topics" json:"topics"`
+	Mood      string   `bson:"mood" json:"mood"`
+	Companion string   `bson:"companion,omitempty" json:"companion,omitempty"`
 }
 
 type User struct {
