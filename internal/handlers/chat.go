@@ -26,6 +26,7 @@ func NewChatHandler(ai services.AIService, db *mongo.Database) ChatHandler {
 type chatRequest struct {
 	Message   string `json:"message" binding:"required"`
 	SessionID string `json:"session_id,omitempty"` // Optional: continue existing session
+	Mood      string `json:"mood,omitempty"`        // Optional: override mood for this session
 }
 
 // PostMessage accepts a user message and returns an AI response.
@@ -37,7 +38,14 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 	}
 
 	userID := c.GetString("userID")
-	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message)
+	
+	// Get user mood from preferences or use provided mood
+	mood := req.Mood
+	if mood == "" {
+		mood = h.getUserMood(c.Request.Context(), userID)
+	}
+	
+	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get response"})
 		return
@@ -94,6 +102,22 @@ func (h ChatHandler) getOrCreateSession(ctx context.Context, userID, existingSes
 	}
 
 	return result.InsertedID.(primitive.ObjectID).Hex(), nil
+}
+
+// getUserMood fetches the user's current mood from preferences
+func (h ChatHandler) getUserMood(ctx context.Context, userID string) string {
+	collection := h.db.Collection("users")
+	var user models.User
+	err := collection.FindOne(ctx, bson.M{"_id": userID}).Decode(&user)
+	if err != nil {
+		return "calm" // Default mood
+	}
+	
+	if user.Preferences.Mood == "" {
+		return "calm" // Default mood
+	}
+	
+	return user.Preferences.Mood
 }
 
 func (h ChatHandler) saveMessages(ctx context.Context, sessionID, userMsg, aiMsg string) {
