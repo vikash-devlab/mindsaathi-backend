@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"net/http"
 	"time"
 
@@ -30,7 +29,7 @@ func (h AdminHandler) ListFlagged(c *gin.Context) {
 // SeedDummyData creates dummy user and session data for development
 func (h AdminHandler) SeedDummyData(c *gin.Context) {
 	ctx := c.Request.Context()
-	userID := "user-id-from-clerk" // This matches the stub token user ID
+	userID := "stub-user-id" // This matches the stub token user ID from auth middleware
 	usersCollection := h.db.Collection("users")
 	sessionsCollection := h.db.Collection("chat_sessions")
 
