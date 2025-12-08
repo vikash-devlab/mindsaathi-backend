@@ -34,16 +34,17 @@ func (h AdminHandler) SeedDummyData(c *gin.Context) {
 	usersCollection := h.db.Collection("users")
 	sessionsCollection := h.db.Collection("chat_sessions")
 
-	// Check if user already exists
+	// Check if user already exists by phone (since we're using ObjectID now)
 	var existingUser models.User
-	err := usersCollection.FindOne(ctx, bson.M{"_id": userID}).Decode(&existingUser)
+	err := usersCollection.FindOne(ctx, bson.M{"phone": "+919876543210"}).Decode(&existingUser)
 	if err == nil {
-		// User exists, just create sessions
+		// User exists, use their ID
+		userID = existingUser.ID.Hex()
 	} else {
-		// Create new user
+		// Create new user - MongoDB will auto-generate _id
 		now := time.Now()
 		user := models.User{
-			ID:    userID,
+			// ID is omitted - MongoDB will auto-generate ObjectID
 			Email: "testuser@mindsaathi.com",
 			Phone: "+919876543210",
 			Preferences: models.Preferences{
@@ -56,11 +57,13 @@ func (h AdminHandler) SeedDummyData(c *gin.Context) {
 			LastLogin: now,
 		}
 
-		_, err = usersCollection.InsertOne(ctx, user)
+		result, err := usersCollection.InsertOne(ctx, user)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
 			return
 		}
+		// Get the auto-generated ObjectID
+		userID = result.InsertedID.(primitive.ObjectID).Hex()
 	}
 
 	// Delete existing sessions for this user

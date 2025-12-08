@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson/primitive"
+)
 
 type Preferences struct {
 	Language  string   `bson:"language" json:"language"`
@@ -10,12 +14,12 @@ type Preferences struct {
 }
 
 type User struct {
-	ID         string      `bson:"_id,omitempty" json:"id"`
-	Phone      string      `bson:"phone,omitempty" json:"phone,omitempty"`
-	Email      string      `bson:"email,omitempty" json:"email,omitempty"`
-	Preferences Preferences `bson:"preferences" json:"preferences"`
-	CreatedAt  time.Time   `bson:"created_at" json:"created_at"`
-	LastLogin  time.Time   `bson:"last_login" json:"last_login"`
+	ID         primitive.ObjectID `bson:"_id,omitempty" json:"id"`
+	Phone      string             `bson:"phone,omitempty" json:"phone,omitempty"`
+	Email      string             `bson:"email,omitempty" json:"email,omitempty"`
+	Preferences Preferences       `bson:"preferences" json:"preferences"`
+	CreatedAt  time.Time          `bson:"created_at" json:"created_at"`
+	LastLogin  time.Time          `bson:"last_login" json:"last_login"`
 }
 
 type ChatMessage struct {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"mindsaathi-backend/internal/models"
 )
@@ -126,55 +127,68 @@ func (h *AuthHandler) VerifyOTP(c *gin.Context) {
 	}
 
 	// OTP verified - create or get user
-	userID := identifier // Use phone/email as user ID for MVP
+	// Find user by phone or email (not by _id)
 	var user models.User
+	var userID string
 	
 	if h.db != nil {
 		collection := h.db.Collection("users")
-		err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+		
+		// Build query to find user by phone or email
+		query := bson.M{}
+		if req.Phone != "" {
+			query["phone"] = req.Phone
+		} else if req.Email != "" {
+			query["email"] = req.Email
+		}
+		
+		err := collection.FindOne(c.Request.Context(), query).Decode(&user)
 		if err == mongo.ErrNoDocuments {
-		// Create new user
-		now := time.Now()
-		user = models.User{
-			ID:    userID,
-			Phone: req.Phone,
-			Email: req.Email,
-			Preferences: models.Preferences{
-				Language: "english",
-				Topics:   []string{},
-				Mood:     "happy",
-			},
-			CreatedAt: now,
-			LastLogin: now,
-		}
-		result, err := collection.InsertOne(c.Request.Context(), user)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
-			return
-		}
-		// Log successful user creation for debugging
-		_ = result // Use result to avoid unused variable warning
+			// Create new user - MongoDB will auto-generate _id
+			now := time.Now()
+			user = models.User{
+				// ID is omitted - MongoDB will auto-generate ObjectID
+				Phone: req.Phone,
+				Email: req.Email,
+				Preferences: models.Preferences{
+					Language: "english",
+					Topics:   []string{},
+					Mood:     "happy",
+				},
+				CreatedAt: now,
+				LastLogin: now,
+			}
+			result, err := collection.InsertOne(c.Request.Context(), user)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
+				return
+			}
+			// Get the auto-generated ObjectID
+			user.ID = result.InsertedID.(primitive.ObjectID)
+			userID = user.ID.Hex()
 		} else if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch user"})
 			return
 		} else {
-			// Update last login
-			collection.UpdateOne(c.Request.Context(), bson.M{"_id": userID}, bson.M{
+			// User exists - update last login
+			userID = user.ID.Hex()
+			collection.UpdateOne(c.Request.Context(), bson.M{"_id": user.ID}, bson.M{
 				"$set": bson.M{"last_login": time.Now()},
 			})
 			// Fetch updated user
-			collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+			collection.FindOne(c.Request.Context(), bson.M{"_id": user.ID}).Decode(&user)
 		}
 	} else {
-		// Fallback user if no DB
+		// Fallback user if no DB - generate a temporary ID
 		user = models.User{
-			ID:    userID,
+			ID:    primitive.NewObjectID(),
 			Phone: req.Phone,
 			Email: req.Email,
 		}
+		userID = user.ID.Hex()
 	}
 
-	// Generate token (for MVP, use simple token)
+	// Generate token using MongoDB ObjectID
 	token := "stub-token-" + userID
 
 	// Clean up OTP

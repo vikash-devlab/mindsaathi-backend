@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"mindsaathi-backend/internal/models"
 )
@@ -28,7 +29,15 @@ func (h UserHandler) GetPreferences(c *gin.Context) {
 
 	collection := h.db.Collection("users")
 	var user models.User
-	err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+	
+	// Convert userID string to ObjectID
+	objID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+	
+	err = collection.FindOne(c.Request.Context(), bson.M{"_id": objID}).Decode(&user)
 	if err != nil {
 		// Return default preferences if user not found
 		c.JSON(http.StatusOK, models.Preferences{
@@ -52,7 +61,15 @@ func (h UserHandler) GetUserProfile(c *gin.Context) {
 
 	collection := h.db.Collection("users")
 	var user models.User
-	err := collection.FindOne(c.Request.Context(), bson.M{"_id": userID}).Decode(&user)
+	
+	// Convert userID string to ObjectID
+	objID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+	
+	err = collection.FindOne(c.Request.Context(), bson.M{"_id": objID}).Decode(&user)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
 		return
@@ -75,14 +92,22 @@ func (h UserHandler) UpdatePreferences(c *gin.Context) {
 	}
 
 	collection := h.db.Collection("users")
-	filter := bson.M{"_id": userID}
+	
+	// Convert userID string to ObjectID
+	objID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user ID"})
+		return
+	}
+	
+	filter := bson.M{"_id": objID}
 	update := bson.M{
 		"$set": bson.M{
 			"preferences": prefs,
 			"last_login":  time.Now(),
 		},
 	}
-	_, err := collection.UpdateOne(c.Request.Context(), filter, update)
+	_, err = collection.UpdateOne(c.Request.Context(), filter, update)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update preferences"})
 		return
