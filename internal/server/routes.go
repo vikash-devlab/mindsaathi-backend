@@ -18,13 +18,17 @@ func NewRouter(cfg config.Config, deps Deps) *gin.Engine {
 		AllowHeaders: []string{"Origin", "Content-Type", "Authorization"},
 	}))
 
-	auth := handlers.NewAuthHandler()
+	auth := handlers.NewAuthHandlerWithDB(deps.DB)
 	user := handlers.NewUserHandler(deps.DB)
 	chat := handlers.NewChatHandler(deps.AI, deps.DB)
 	session := handlers.NewSessionHandler(deps.DB)
 	stats := handlers.NewStatsHandler(deps.DB)
 	admin := handlers.NewAdminHandler(deps.DB)
 
+	// OTP endpoints (public)
+	router.POST("/auth/otp/send", auth.SendOTP)
+	router.POST("/auth/otp/verify", auth.VerifyOTP)
+	
 	router.POST("/auth/exchange", auth.ExchangeClerkSession)
 
 	protected := router.Group("/")

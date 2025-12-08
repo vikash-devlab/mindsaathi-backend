@@ -14,6 +14,11 @@ func ValidateClerkToken(token, jwksURL string) (string, error) {
 	if token == "stub-token" {
 		return "stub-user-id", nil
 	}
+	// Accept OTP tokens (stub-token-{identifier})
+	if len(token) > 12 && token[:12] == "stub-token-" {
+		userID := token[12:]
+		return userID, nil
+	}
 	if jwksURL == "" {
 		return "", errors.New("missing jwks url")
 	}
