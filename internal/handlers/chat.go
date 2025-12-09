@@ -15,11 +15,11 @@ import (
 )
 
 type ChatHandler struct {
-	ai services.AIService
+	ai *services.AIService
 	db *mongo.Database
 }
 
-func NewChatHandler(ai services.AIService, db *mongo.Database) ChatHandler {
+func NewChatHandler(ai *services.AIService, db *mongo.Database) ChatHandler {
 	return ChatHandler{ai: ai, db: db}
 }
 
@@ -52,7 +52,13 @@ func (h ChatHandler) PostMessage(c *gin.Context) {
 		language = h.getUserLanguage(c.Request.Context(), userID)
 	}
 
-	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood, language)
+	// Load conversation history if session exists
+	var conversationHistory []models.ChatMessage
+	if req.SessionID != "" {
+		conversationHistory = h.getConversationHistory(c.Request.Context(), req.SessionID)
+	}
+
+	resp, flagged, err := h.ai.GenerateResponse(c.Request.Context(), userID, req.Message, mood, language, conversationHistory)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get response"})
 		return
@@ -142,6 +148,27 @@ func (h ChatHandler) getUserLanguage(ctx context.Context, userID string) string 
 	}
 
 	return user.Preferences.Language
+}
+
+// getConversationHistory loads conversation history from session
+func (h ChatHandler) getConversationHistory(ctx context.Context, sessionID string) []models.ChatMessage {
+	objID, err := primitive.ObjectIDFromHex(sessionID)
+	if err != nil {
+		return []models.ChatMessage{}
+	}
+
+	collection := h.db.Collection("chat_sessions")
+	var session models.ChatSession
+	err = collection.FindOne(ctx, bson.M{"_id": objID}).Decode(&session)
+	if err != nil {
+		return []models.ChatMessage{}
+	}
+
+	// Return last 15 messages for context (to manage token usage)
+	if len(session.Messages) > 15 {
+		return session.Messages[len(session.Messages)-15:]
+	}
+	return session.Messages
 }
 
 func (h ChatHandler) saveMessages(ctx context.Context, sessionID, userMsg, aiMsg string) {

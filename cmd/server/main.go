@@ -26,7 +26,7 @@ func main() {
 	}()
 
 	mongoDB := mongoClient.Database(cfg.MongoDB)
-	ai := services.NewAIService()
+	ai := services.NewAIService(cfg)
 
 	server.Run(cfg, server.Deps{
 		AI: ai,

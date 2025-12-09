@@ -31,8 +31,13 @@ func Load() Config {
 		AllowedOrigins:   strings.Split(getEnv("ALLOWED_ORIGINS", ""), ","),
 	}
 
-	if cfg.MongoURI == "" || cfg.ClerkJWKSURL == "" || cfg.InternalJWTSecret == "" || cfg.OpenAIAPIKey == "" {
+	if cfg.MongoURI == "" || cfg.ClerkJWKSURL == "" || cfg.InternalJWTSecret == "" {
 		log.Fatalf("missing required environment variables")
+	}
+	// OpenAI API key is optional for development (can use dummy key)
+	if cfg.OpenAIAPIKey == "" {
+		log.Printf("WARNING: OPENAI_API_KEY not set, using dummy key for development")
+		cfg.OpenAIAPIKey = "sk-dummy-key-for-development"
 	}
 	return cfg
 }

@@ -12,7 +12,7 @@ import (
 
 // Deps aggregates services injected into handlers.
 type Deps struct {
-	AI services.AIService
+	AI *services.AIService
 	DB *mongo.Database
 }
 
